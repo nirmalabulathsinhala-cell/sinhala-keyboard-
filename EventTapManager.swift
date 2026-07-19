@@ -142,17 +142,17 @@ class EventTapManager {
     /// Handles incoming key down events.
     private func handleEvent(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         // 1. Avoid infinite loops by ignoring our own injected events
-        let userData = CGEventGetIntegerValueField(event, .eventSourceUserData)
+        let userData = event.getIntegerValueField(.eventSourceUserData)
         if userData == magicUserData {
             return Unmanaged.passRetained(event)
         }
         
         // 2. Handle global Enable/Disable shortcut: Control + Option + S (S keycode is 1)
-        let keyCode = CGEventGetIntegerValueField(event, .keyboardEventKeycode)
+        let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
         let flags = event.flags
-        let isControl = flags.contains(.maskControl)
-        let isOption = flags.contains(.maskAlternate)
-        let isCommand = flags.contains(.maskCommand)
+        let isControl = flags.contains(CGEventFlags.maskControl)
+        let isOption = flags.contains(CGEventFlags.maskAlternate)
+        let isCommand = flags.contains(CGEventFlags.maskCommand)
         
         if isControl && isOption && !isCommand && keyCode == 1 {
             EventTapManager.shared.isEnabled.toggle()
@@ -168,21 +168,19 @@ class EventTapManager {
             return Unmanaged.passRetained(event)
         }
         
-        // 3. Clear buffer on keyboard shortcuts (Cmd, Opt, Ctrl)
-        let flags = event.flags
-        if flags.contains(.maskCommand) || flags.contains(.maskAlternate) || flags.contains(.maskControl) {
+        // 4. Clear buffer on keyboard shortcuts (Cmd, Opt, Ctrl)
+        if flags.contains(CGEventFlags.maskCommand) || flags.contains(CGEventFlags.maskAlternate) || flags.contains(CGEventFlags.maskControl) {
             clearBuffer()
             return Unmanaged.passRetained(event)
         }
         
-        // 4. Extract characters from the event
+        // 5. Extract characters from the event
         var chars = [UniChar](repeating: 0, count: 4)
         var actualLength = 0
         event.keyboardGetUnicodeString(maxStringLength: 4, actualStringLength: &actualLength, unicodeString: &chars)
         let typedString = String(utf16CodeUnits: chars, count: actualLength)
         
-        // 5. Handle physical Backspace key (virtual key code 51)
-        let keyCode = CGEventGetIntegerValueField(event, .keyboardEventKeycode)
+        // 6. Handle physical Backspace key (virtual key code 51)
         if keyCode == 51 {
             if !currentBuffer.isEmpty {
                 // Delete one character logically from the buffer
